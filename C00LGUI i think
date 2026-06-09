@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+  body { background:#222; display:flex; justify-content:center; align-items:center; height:100vh; margin:0; font-family:sans-serif; }
+ #frame { width:420px; background:#080808; border:5px solid red; } #titulo { background:#000; color:#fff; text-align:center; padding:14px; font-size:18px; font-weight:bold; }
+  #nav { display:flex; }
+  #nav button { flex:1; background:#000; color:#fff; border:2px solid red; padding:10px; font-size:20px; cursor:pointer; }
+  #nav button:hover { background:#1a0000; }
+  #nombre-pagina { background:#1a1a1a; color:#fff; text-align:center; padding:8px; font-weight:bold; font-size:15px; border-bottom:2px solid red; }
+  #botones {
+    display:grid; grid-template-columns:1fr 1fr;
+    gap:6px; padding:10px;
+    height:320px; align-content:start;
+    overflow:hidden;
+  }
+  .btn-item {
+    background:#141414; color:#ffffff;
+    border:2px solid red; padding:12px;
+    cursor:pointer; font-size:13px; border-radius:4px;
+    transition: all 0.2s; text-align:center;
+  }
+  .btn-item:hover { background:#2a2a2a; }
+  .btn-item.activo { background:#3a0000; box-shadow: 0 0 8px red; }
+  #close { width:100%; background:#000; color:#fff; border:2px solid red; padding:12px; font-size:15px; cursor:pointer; }
+  #close:hover { background:#1a0000; }
+  #notif {
+    display:none; position:fixed; bottom:20px; right:20px;
+    background:#333; color:#fff; border:1px solid red;
+    padding:10px 16px; border-radius:6px; font-size:14px;
+  }
+  #overlay { display:none; position:fixed; top:0; left:0; width:100%; height:100%; cursor:crosshair; z-index:999; }
+  #overlay.activo { display:block; }
+  #cursor-tp {
+    display:none; position:fixed; top:20px; left:50%; transform:translateX(-50%);
+    background:#3a0000; color:#fff; border:1px solid red;
+    padding:8px 16px; border-radius:6px; font-size:14px;
+    pointer-events:none; z-index:1000;
+  }
+  #marker {
+    display:none; position:fixed; width:16px; height:16px;
+    background:red; border-radius:50%; transform:translate(-50%,-50%);
+    pointer-events:none; z-index:1001; box-shadow:0 0 10px red;
+  }
+</style>
+</head>
+<body>
+
+<div id="frame">
+  <div id="titulo">MEGA ADMIN PANEL BETA 67777777</div>
+  <div id="nav">
+    <button onclick="cambiarPagina(-1)">&#60;</button>
+    <button onclick="cambiarPagina(1)">&#62;</button>
+  </div>
+  <div id="nombre-pagina"></div>
+  <div id="botones"></div>
+  <button id="close" onclick="document.getElementById('frame').style.display='none'">Close</button>
+</div>
+
+<div id="overlay"></div>
+<div id="cursor-tp">🎯 Click where you want to teleport</div>
+<div id="marker"></div>
+<div id="notif"></div>
+
+<script>
+  const paginas = [
+    {
+      nombre: "Weapon Scripts",
+      botones: ["Drage","Dual Blades","Eyelaser","Knife","Lance","Lightsaber","Master Hand","Plane","Snowball","Staff","Techno Gauntlet","Wand"]
+    },
+    {
+      nombre: "Gear / Tools",
+      botones: ["Custom Gear","Stamper Tools","Tool Stealer","Dev Uzi","God Laser","Draw Tool"]
+    },
+    {
+      nombre: "Admin",
+      botones: ["Fly","Speed","Teleport","Inf Jump","Heal","Kill (player)","Ban (player)"]
+    }
+  ];
+
+  let paginaActual = 0;
+  const container = document.getElementById("botones");
+  const nombrePagina = document.getElementById("nombre-pagina");
+  const notif = document.getElementById("notif");
+  const overlay = document.getElementById("overlay");
+  const marker = document.getElementById("marker");
+  const cursorTp = document.getElementById("cursor-tp");
+  let tpActive = false;
+  let btnTP = null;
+  const estados = {};
+
+  function showNotif(msg) {
+    notif.textContent = msg;
+    notif.style.display = "block";
+    clearTimeout(notif._t);
+    notif._t = setTimeout(() => notif.style.display = "none", 3000);
+  }
+
+  overlay.addEventListener("click", (e) => {
+    if (!tpActive) return;
+    const x = e.clientX, y = e.clientY;
+    marker.style.left = x + "px";
+    marker.style.top = y + "px";
+    marker.style.display = "block";
+    overlay.classList.remove("activo");
+    cursorTp.style.display = "none";
+    tpActive = false;
+    if (btnTP) btnTP.classList.remove("activo");
+    showNotif(`✅ Teleported to (${x}, ${y})`);
+    setTimeout(() => marker.style.display = "none", 1500);
+  });
+
+  function renderPagina() {
+    const pagina = paginas[paginaActual];
+    nombrePagina.textContent = `${pagina.nombre} (${paginaActual + 1}/${paginas.length})`;
+    container.innerHTML = "";
+
+    pagina.botones.forEach(nombre => {
+      const key = paginaActual + "_" + nombre;
+      const btn = document.createElement("div");
+      btn.className = "btn-item" + (estados[key] ? " activo" : "");
+      btn.textContent = nombre;
+
+      btn.onclick = () => {
+        estados[key] = !estados[key];
+        btn.classList.toggle("activo", estados[key]);
+
+        if (nombre === "Teleport") {
+          if (estados[key]) {
+            tpActive = true;
+            btnTP = btn;
+            overlay.classList.add("activo");
+            cursorTp.style.display = "block";
+            showNotif("Click anywhere to teleport");
+          } else {
+            tpActive = false;
+            overlay.classList.remove("activo");
+            cursorTp.style.display = "none";
+            showNotif("Teleport disabled");
+          }
+          return;
+        }
+
+        if (nombre.includes("player")) {
+          if (estados[key]) {
+            const jugador = prompt(`Enter player name for ${nombre}:`);
+            if (!jugador) { estados[key] = false; btn.classList.remove("activo"); return; }
+            showNotif(`${nombre} activated on: ${jugador}`);
+          } else {
+            showNotif(`${nombre} deactivated`);
+          }
+          return;
+        }
+
+        showNotif(estados[key] ? `${nombre} activated` : `${nombre} deactivated`);
+      };
+
+      container.appendChild(btn);
+    });
+  }
+
+  function cambiarPagina(dir) {
+    paginaActual = (paginaActual + dir + paginas.length) % paginas.length;
+    renderPagina();
+  }
+
+  renderPagina();
+</script>
+
+</body>
+</html>            
